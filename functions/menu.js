@@ -534,7 +534,7 @@ export async function processMessageV2(phone, message, senderName, env, setup_da
           isLid: !!setup_data.isLid,
           isGroup: false,
           message: content.replace("🔔🔔", "").replace("🤖🤖", ""),
-          options: { useTemplateButtons: true, buttons: [{ text: button.text, url: button.url }], title: button.title || undefined, footer: button.footer || undefined }
+          options: { useTemplateButtons: true, buttons: Array.isArray(button.buttons) ? button.buttons : [{ text: button.text, url: button.url }], title: button.title || undefined, footer: button.footer || undefined }
         };
         const response = await wpp.sendZapiResponse(phone, JSON.stringify(payload), 'send-button-message', setup_data, env);
         if (!response.ok) return new Response('Falha ao enviar botão.', { status: 502 });
@@ -850,4 +850,5 @@ export async function processMessageV2(phone, message, senderName, env, setup_da
   
 
   
+
 
