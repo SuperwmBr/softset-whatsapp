@@ -287,3 +287,26 @@ test('"Menu" sempre vai direto à raiz, mesmo em navegação profunda, e distint
   assert.ok(rows.some(r => r.rowId === 'valores'));
   assert.equal(semHistorico.status, 200);
 });
+
+
+test('item final envia três botões e preserva configuração legada de um botão', async () => {
+  const token = 'instancia-botoes';
+  const env = createEnv(token, whatsappInstanceNumber());
+  const setup = createSetupData(token);
+  const calls = patchFetchRecorder();
+  const links = [
+    { text: 'Camping', url: 'https://example.com/camping' },
+    { text: 'Crochê', url: 'https://example.com/croche' },
+    { text: 'Ofertas', url: 'https://example.com/ofertas' },
+  ];
+  await env.MENU_STORAGE.put(`menu:${token}`, JSON.stringify([
+    { id: 'multi', title: 'Múltiplos', text: 'Escolha', children: [], button: { enabled: true, buttons: links } },
+    { id: 'antigo', title: 'Antigo', text: 'Oferta', children: [], button: { enabled: true, text: 'Abrir', url: 'https://example.com/antigo' } },
+  ]));
+  await menu.processMessageV2(setup.phone, 'Múltiplos', setup.senderName, env, setup, 'multi');
+  let sent = calls.filter(c => c.url.endsWith('/send-message')).map(c => JSON.parse(c.body)).pop();
+  assert.deepEqual(sent.options.buttons, links);
+  await menu.processMessageV2(setup.phone, 'Antigo', setup.senderName, env, setup, 'antigo');
+  sent = calls.filter(c => c.url.endsWith('/send-message')).map(c => JSON.parse(c.body)).pop();
+  assert.deepEqual(sent.options.buttons, [{ text: 'Abrir', url: 'https://example.com/antigo' }]);
+});
