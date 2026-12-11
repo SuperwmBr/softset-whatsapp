@@ -504,7 +504,7 @@ export async function processMessageV2(phone, message, senderName, env, setup_da
   
   
   
-    const sendMessageV2 = async (content) => {
+    const sendMessageV2 = async (content, button) => {
                 console.log( "entrou em sendMessageV2",content )
       const jBody = JSON.stringify({
         phone: setup_data.isLid ? setup_data.chatLid : setup_data.phone,
@@ -528,7 +528,19 @@ export async function processMessageV2(phone, message, senderName, env, setup_da
       });
   
       //          console.log("jBody em sendMessageV2 ", jBody)
-      await wpp.sendZapiResponse(phone, jBody, 'send-option-list', setup_data, env);
+      if (button?.enabled) {
+        const payload = {
+          phone: setup_data.isLid ? setup_data.chatLid : setup_data.phone,
+          isLid: !!setup_data.isLid,
+          isGroup: false,
+          message: content.replace("🔔🔔", "").replace("🤖🤖", ""),
+          options: { useTemplateButtons: true, buttons: [{ text: button.text, url: button.url }], title: button.title || undefined, footer: button.footer || undefined }
+        };
+        const response = await wpp.sendZapiResponse(phone, JSON.stringify(payload), 'send-button-message', setup_data, env);
+        if (!response.ok) return new Response('Falha ao enviar botão.', { status: 502 });
+      } else {
+        await wpp.sendZapiResponse(phone, jBody, 'send-option-list', setup_data, env);
+      }
   
       if (content.includes("🔔🔔")) {
         const cTitulo = `WhatszAIp ${formata.formatarNumeroWhatsApp(setup_data.whatsappServer)}\n`
@@ -783,7 +795,8 @@ export async function processMessageV2(phone, message, senderName, env, setup_da
         // É um item final (text)
         // Gravar ultima mensagem automática respondida
 
-        await sendMessageV2(selectedItem.text);
+        const menuResponse = await sendMessageV2(selectedItem.text, selectedItem.button);
+        if (!menuResponse.ok) return menuResponse;
   
         const datahora = new Date(new Date().getTime() - (3 * 60 * 60 * 1000)).toISOString()
         const insquery = `  Insert into wpp_menu_stats ( token, phone , item , id , data )
@@ -837,3 +850,4 @@ export async function processMessageV2(phone, message, senderName, env, setup_da
   
 
   
+

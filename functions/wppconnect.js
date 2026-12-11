@@ -27,6 +27,22 @@ export async function sendZapiResponse(phone, messagem, tipo, setup_data, env, c
       'Authorization': `Bearer ${setup_data.ConnectionTokenAPI}`
     };
 
+    // Mensagens com botões precisam chegar intactas ao WPPConnect.
+    if (tipo === "send-button-message") {
+      let payload;
+      try { payload = JSON.parse(messagem); } catch { return Response.json({ error: "JSON inválido" }, { status: 400 }); }
+      const buttons = payload?.options?.buttons;
+      if (!payload.phone || typeof payload.message !== 'string' || !payload.message.trim() || !Array.isArray(buttons) || buttons.length < 1 || buttons.length > 3 || buttons.some(button => {
+        try { return typeof button?.text !== 'string' || !button.text.trim() || !['http:', 'https:'].includes(new URL(button.url).protocol); } catch { return true; }
+      })) return Response.json({ error: "Informe destinatário, mensagem e de 1 a 3 botões com texto e URL HTTP(S)." }, { status: 400 });
+      if (!setup_data.plano_ass_ok) return Response.json({ error: "Sem licença." }, { status: 403 });
+      try {
+        return await fetch(`${zApiBaseUrl}/send-message`, { method: 'POST', headers, body: JSON.stringify(payload) });
+      } catch (error) {
+        return Response.json({ error: "Falha ao comunicar com o servidor de WhatsApp." }, { status: 502 });
+      }
+    }
+
     if (tipo === "send-voice-base64") {
       const startedAt = Date.now();
       let mensagemObj;
@@ -1130,3 +1146,4 @@ export async function enviarMensagemWhatsapp(env, mensagem, phone, setup_data, a
 
   
   
+
